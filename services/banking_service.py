@@ -2,7 +2,7 @@ from app.models import User,Transaction, Card
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from app.schemas import DepositRequest, WithdrawRequest, TransferRequest
-from datetime import datetime
+from datetime import datetim
 
 # Get Balance Service
 # Returns the logged-in user's account balance.
