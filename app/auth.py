@@ -1,5 +1,8 @@
+import os
+from dotenv import load_dotenv
 from fastapi.security import OAuth2PasswordBearer
-from datetime import datetime, timedelta, time
+from datetime import datetime, timedelta
+import time
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
@@ -8,26 +11,29 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User
 
-# Dictionary used to store login attempts
+# Login Rate Limiting
 login_attempts = {}
 
-# Rate Limiting Function
-# Prevents brute-force login attacks by limiting failed login attempts.
+MAX_LOGIN_ATTEMPTS = 5
+RATE_LIMIT_WINDOW = 900
+
 def check_rate_limit(username):
-    current_time = datetime.now()
-    # If the username is new, create an empty list
+
+    current_time = time.monotonic()
+
     if username not in login_attempts:
         login_attempts[username] = []
         return False
-    
-    # Remove attempts older than 15 minutes
+
     login_attempts[username] = [
-        t for t in login_attempts[username] if current_time - t < 900
+        t for t in login_attempts[username]
+        if current_time - t < RATE_LIMIT_WINDOW
     ]
-    return len(login_attempts[username]) >= 5
+
+    return len(login_attempts[username]) >= MAX_LOGIN_ATTEMPTS
 
 # JWT Configuration
-SCERET_KEY = "..."
+SECRET_KEY = "..."
 ALGORITHM = "HS256"
 
 # Password hashing configuration
@@ -39,7 +45,12 @@ pwd_context = CryptContext(
 # Secret key used for JWT token generation
 # Encryption algorithm
 # Token validity time (30 minutes)
-SECRET_KEY = "your-secret-key-change-this"
+load_dotenv()
+SECRET_KEY = os.getenv("SECRET_KEY")
+
+if not SECRET_KEY:
+    raise RuntimeError("SECRET_KEY is missing")
+
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
@@ -54,8 +65,15 @@ def hash_password(password: str):
 
 # Password Verification
 def verify_password(plain_password: str, hashed_password: str):
+
+    if not plain_password.strip():
+        return False
+    if len(plain_password.encode("utf-8")) > 72:
+        return False
+    if "\x00" in plain_password:
+        return False
     return pwd_context.verify(
-        plain_password, 
+        plain_password,
         hashed_password
     )
 
@@ -81,7 +99,6 @@ def create_access_token(data: dict):
 def get_current_user(
         token: str = Depends(OAuth2_scheme),
         db: Session = Depends(get_db)):
-    print("Inside get_current_user")
     try:
         # Decode JWT token
         payload = jwt.decode(

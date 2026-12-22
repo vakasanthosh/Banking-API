@@ -30,8 +30,16 @@ class RegisterRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def validate_password(cls, value):
-        if len(value) < 8:
-            raise ValueError("Password must contain at least 8 characters")
+
+        if not value.strip():
+           raise ValueError("Password cannot be empty")
+        if len(value) < 15:
+           raise ValueError("Password must contain at least 15 characters")
+        if len(value.encode("utf-8")) > 72:
+           raise ValueError("Password must not exceed 72 bytes")
+        if "\x00" in value:
+            raise ValueError("Password contains an invalid character")
+
         return value
 
 # Deposit Request Schema

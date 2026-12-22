@@ -80,7 +80,7 @@ def login(
         db_user.password_hash
     ):
         #record failed login attempts
-        login_attempts.setdefault(form_data.username, []).append(time.time())
+        login_attempts.setdefault(form_data.username, []).append(time.monotonic())
 
         raise HTTPException(
             status_code= 401,
